@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  firstName String?
+  lastName  String?
+  status    String   @default("ACTIVE") // ACTIVE, INACTIVE
+  
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id])
+
+  // Soft delete flag
+  deletedAt DateTime?
+  
+  // Notifications
+  notifications Notification[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @unique // e.g., SUPER_ADMIN, DOCTOR
+  description String?
+  permissions Permission[] @relation("RolePermissions")
+  users       User[]
+
+  deletedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  notificationSubscriptions NotificationSubscription[]
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  action      String   @unique // e.g., VIEW_USERS, DELETE_RECORD
+  module      String   // e.g., "Users", "Patients", "Roles"
+  description String?
+  roles       Role[]   @relation("RolePermissions")
+
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SoftDeleteLog {
+  id           String   @id @default(uuid())
+  recordId     String   // The ID of the record that was deleted
+  moduleName   String   // e.g., "User", "Patient"
+  deletedById  String   // Who deleted it
+  deleteReason String   // Why they deleted it
+  deletedAt    DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String   // e.g., USER_CREATED, ROLE_UPDATED
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model NotificationSubscription {
+  id        String   @id @default(uuid())
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id])
+  eventType String   // e.g., "USER_CREATED", "USER_UPDATED", "ROLE_CREATED", etc.
+  isEnabled Boolean  @default(true)
+
+  @@unique([roleId, eventType])
+}
